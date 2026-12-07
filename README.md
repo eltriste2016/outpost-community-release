@@ -48,4 +48,14 @@ No production addresses, account tokens, personal tracks, deployment scripts, in
 
 ## License and status
 
-Private release preparation. Proposed license: MIT for original project code, pending maintainer confirmation of redistribution rights and final dependency review. Do not redistribute this preview until the license and release review are complete.
+OUTPOST Community Edition is an experimental navigation
+preview released under the MIT license for original
+project code.
+
+See LICENSE and THIRD_PARTY_NOTICES.md.
+
+Contributions are welcome. See CONTRIBUTING.md and
+SECURITY.md for guidance.
+
+Hardware validation and additional capabilities remain
+under development.
