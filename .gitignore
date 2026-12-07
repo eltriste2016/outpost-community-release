@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+data/
+state/
+*.gpx
+track.json
+.track-*
+*.log
+*.sqlite*
+*.db
+*.pem
+*.key
+*.bak*

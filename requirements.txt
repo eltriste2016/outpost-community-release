@@ -1,0 +1,3 @@
+# Optional hardware dependencies; the demo and unit tests need only Python.
+smbus2>=0.4,<1
+pynmea2>=1.19,<2
