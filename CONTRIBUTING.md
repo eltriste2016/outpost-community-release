@@ -13,3 +13,16 @@ private infrastructure details or unauthorized code.
 
 Contributors must have permission to submit their code
 under the project license.
+
+## Automated quality checks
+
+Run the tests and synthetic demo before submitting a change:
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 fieldtablet.py demo
+```
+
+For GPS parser integration tests, install `requirements.txt` in an isolated virtual environment and repeat the suite. Without the optional parser, these tests are skipped. The integration tests do not open a physical receiver.
+
+Review the GitHub Actions results and any security alerts before merging. See `docs/SECURITY_CHECKS.md` for the check inventory and maintainer setup. Do not publish real tracks, private logs or unredacted security findings.
