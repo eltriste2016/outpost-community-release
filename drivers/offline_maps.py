@@ -4,7 +4,7 @@ import math
 import os
 import sqlite3
 import tempfile
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 MAX_ZOOM = 22
@@ -107,7 +107,10 @@ def _read_json(path, limit, default):
         return default
     if len(data) > limit:
         raise ValueError('Local navigation file exceeds size limit')
-    return json.loads(data)
+    try:
+        return json.loads(data)
+    except RecursionError as exc:
+        raise ValueError("Local navigation file is too deeply nested") from exc
 
 
 def read_track(directory):
@@ -155,10 +158,26 @@ def read_waypoints(directory):
     return result
 
 
-def change_waypoint(directory, name, lat=None, lon=None, remove=False):
-    """Single-writer CLI operation. Atomic replacement; corrupt files are not overwritten."""
+@contextmanager
+def directory_lock(directory, filename):
+    import fcntl  # Local writers are supported on Linux and macOS.
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(directory / filename, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def change_waypoint(directory, name, lat=None, lon=None, remove=False):
+    """Serialize cooperating local writers and replace the file atomically."""
+    with directory_lock(directory, '.waypoints-lock'):
+        return _change_waypoint(Path(directory), name, lat, lon, remove)
+
+
+def _change_waypoint(directory, name, lat, lon, remove):
     points = read_waypoints(directory)
     if remove:
         remaining = [p for p in points if p['name'] != name]

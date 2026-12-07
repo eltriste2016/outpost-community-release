@@ -24,6 +24,7 @@ jobs:
       - run: python -m compileall -q drivers tests fieldtablet.py
       - run: python -m ruff check --select E9,F63,F7,F82 .
       - run: node --check web/map.js
+      - run: node --check web/dashboard.js
   dependency-audit:
     name: Python dependency audit
     runs-on: ubuntu-latest

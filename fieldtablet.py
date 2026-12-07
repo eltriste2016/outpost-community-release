@@ -43,6 +43,12 @@ def main():
     maps.add_argument("--data-dir", type=Path, default=Path("data"))
     maps.add_argument("--port", type=int, default=8765)
     maps.add_argument("--live-gps", action="store_true")
+    dashboard = commands.add_parser("dashboard", help="Run the local OUTPOST dashboard")
+    dashboard.add_argument("--archive", type=Path)
+    dashboard.add_argument("--attribution")
+    dashboard.add_argument("--data-dir", type=Path, default=Path("data"))
+    dashboard.add_argument("--port", type=int, default=8765)
+    dashboard.add_argument("--live-gps", action="store_true")
     waypoint = commands.add_parser("waypoint", help="Manage local saved waypoints")
     waypoint.add_argument("--data-dir", type=Path, default=Path("data"))
     actions = waypoint.add_subparsers(dest="action", required=True)
@@ -64,6 +70,16 @@ def main():
             serve(args.archive, args.attribution, args.data_dir, args.port, args.live_gps)
         except (OSError, ValueError, sqlite3.Error):
             parser.exit(1, "Could not open local map or start viewer. Check archive, attribution and port.\n")
+    elif args.command == "dashboard":
+        from drivers.map_server import serve_dashboard
+        if not 1 <= args.port <= 65535:
+            parser.error("port must be between 1 and 65535")
+        if args.archive is not None and not args.attribution:
+            parser.error("archive requires attribution")
+        try:
+            serve_dashboard(args.archive, args.attribution, args.data_dir, args.port, args.live_gps)
+        except (OSError, ValueError, sqlite3.Error):
+            parser.exit(1, "Dashboard could not start or save local data. Check archive, port and storage.\n")
     elif args.command == "waypoint":
         from drivers.offline_maps import change_waypoint, read_waypoints
         try:

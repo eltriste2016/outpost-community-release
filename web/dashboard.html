@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OUTPOST Community Dashboard</title>
+<link rel="stylesheet" href="/map.css">
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/map.js" defer></script>
+<script src="/dashboard.js" defer></script>
+</head>
+<body>
+<header class="mast"><div><span class="eyebrow">COMMUNITY EDITION / FIELD CONSOLE</span><h1>OUTPOST</h1></div><div><span class="local">LOCAL SESSION</span><p id="status" role="status">Connecting to local data…</p></div></header>
+<main>
+<div class="overview">
+<section class="panel"><h2>Receiver</h2><strong id="receiver">Unknown</strong><p id="fix-detail">Awaiting data</p></section>
+<section class="panel"><h2>Satellites</h2><strong id="satellites">Unknown</strong><p id="accuracy">Accuracy unknown</p></section>
+<section class="panel"><h2>Track</h2><strong id="distance">Unknown</strong><p id="point-count">Awaiting data</p></section>
+<section class="panel"><h2>Storage</h2><strong id="storage">Unknown</strong><p id="uptime">Awaiting data</p></section>
+</div>
+<div class="workspace">
+<section class="panel map-panel"><h2>Offline navigation</h2>
+<div class="toolbar" aria-label="Map controls"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="home">Map center</button><button id="locate" disabled>GPS position</button><span id="zoom"></span></div>
+<canvas id="map" tabindex="0" aria-label="Offline map. Drag or use arrow keys to pan, plus and minus to zoom."></canvas><p id="coverage" role="status"></p><p id="attribution"></p>
+</section>
+<aside class="side">
+<section class="panel"><h2>Track recorder</h2><p id="record-state">Awaiting data</p><div class="toolbar"><button id="start-record" disabled>Start recording</button><button id="stop-record" disabled>Stop / save</button></div><a class="download" href="/api/track.gpx" download>Export GPX</a><p class="note">Recording continues while the server runs, even when this page closes.</p></section>
+<section class="panel"><h2>Saved waypoints</h2><form id="waypoint-form"><label for="wp-name">Name</label><input id="wp-name" maxlength="80" required><div class="coordinates"><label>Latitude<input id="wp-lat" type="number" step="any" min="-85.05112878" max="85.05112878" required></label><label>Longitude<input id="wp-lon" type="number" step="any" min="-180" max="180" required></label></div><div class="toolbar"><button id="use-fix" type="button" disabled>Use GPS fix</button><button id="save-waypoint" type="submit" disabled>Save waypoint</button></div></form><ul id="waypoints"></ul><p id="operation" role="status"></p></section>
+<section class="panel"><h2>Satellite systems</h2><ul id="systems"></ul><p id="motion" class="note">Motion unknown</p></section>
+</aside>
+</div>
+<section class="panel roadmap"><h2>Future modules</h2><p>Offline knowledge · Local AI · Mesh messaging · Power monitoring</p><p class="note">Planned, not implemented in this preview.</p></section>
+<p class="note">Experimental local navigation. No routing or emergency navigation guarantee. Do not expose this service to other devices.</p>
+</main>
+</body></html>
