@@ -10,6 +10,7 @@ GAP_S starts a new segment, so a drive home doesn't draw a straight line across 
 Saved to track.json at most every SAVE_S and on shutdown. Export: GPX 1.1.
 """
 import json
+import logging
 import math
 import os
 import threading
@@ -19,6 +20,8 @@ from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
+
+log = logging.getLogger(__name__)
 
 MIN_MOVE_M = 10
 MOVING_KMH = 1.5        # walking is about 5 km/h; GPS reads 0-1 when still
@@ -40,13 +43,37 @@ def _dist(a1, o1, a2, o2):
     r = 6371000
     p1, p2 = math.radians(a1), math.radians(a2)
     dp, dl = p2 - p1, math.radians(o2 - o1)
-    return 2 * r * math.asin(math.sqrt(math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2))
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(max(0.0, min(1.0, h))))
+
+
+def _finite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _coordinates(lat, lon):
+    return _finite(lat) and _finite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180
+
+
+def _valid_point(point):
+    if not isinstance(point, list) or len(point) != 5:
+        return False
+    lon, lat, stamp, alt, seg = point
+    return (_coordinates(lat, lon) and type(stamp) is int
+            and 0 <= stamp <= 253402300799
+            and (alt is None or _finite(alt))
+            and type(seg) is int and seg >= 0)
 
 
 class Track:
     def __init__(self, data_dir):
         self.file = Path(data_dir) / "track.json"
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.points = []            # [lon, lat, t, alt, seg]
         self.rev = 1                # changes when the track is cleared, so screens reload it
         self.dirty_t = None
@@ -55,10 +82,22 @@ class Track:
         self.jump = None            # (lat, lon, t): a far-away fix while standing still, waiting to hold
         try:
             d = json.loads(self.file.read_text())
-            self.points = [p for p in d.get("points", []) if isinstance(p, list) and len(p) == 5]
-            self.rev = int(d.get("rev", 1))
-        except (OSError, ValueError, TypeError):
+            if not isinstance(d, dict) or not isinstance(d.get("points"), list):
+                raise ValueError("invalid track structure")
+            points = d["points"]
+            # Reject the entire invalid snapshot rather than silently joining
+            # positions across a corrupt record. Leave the file untouched.
+            if not all(_valid_point(p) for p in points):
+                raise ValueError("invalid track point")
+            rev = d.get("rev", 1)
+            if type(rev) is not int or rev < 1:
+                raise ValueError("invalid track revision")
+            self.points = points[-MAX_POINTS:]
+            self.rev = rev
+        except FileNotFoundError:
             pass
+        except (OSError, ValueError, TypeError):
+            log.warning("Could not load track snapshot; starting with an empty track")
         self.km = self._length()
 
     def _length(self):
@@ -70,16 +109,22 @@ class Track:
 
     def add(self, gps):
         """Called about once a second with the GPS state."""
-        if not gps.get("fix") or gps.get("lat") is None or gps.get("lon") is None:
+        if not isinstance(gps, dict) or gps.get("fix") is not True or gps.get("ok") is False:
             return
-        if isinstance(gps.get("hdop"), (int, float)) and gps["hdop"] > MAX_HDOP:
+        if not _coordinates(gps.get("lat"), gps.get("lon")):
             return
-        if isinstance(gps.get("sats"), int) and gps["sats"] < MIN_SATS:
+        hdop, sats, snr = gps.get("hdop"), gps.get("sats"), gps.get("snr")
+        if hdop is not None and (not _finite(hdop) or not 0 < hdop <= MAX_HDOP):
             return
-        if isinstance(gps.get("snr"), (int, float)) and gps["snr"] < MIN_SNR:
+        if sats is not None and (type(sats) is not int or sats < MIN_SATS):
+            return
+        if snr is not None and (not _finite(snr) or snr < MIN_SNR):
             return
         lat, lon, now = float(gps["lat"]), float(gps["lon"]), int(time.time())
+        tick = time.monotonic()
         spd = gps.get("speed_kmh")
+        if spd is not None and (not _finite(spd) or spd < 0):
+            return
         with self.lock:
             if isinstance(spd, (int, float)):
                 self.speeds.append(float(spd))
@@ -101,30 +146,31 @@ class Track:
                 if not moving:                 # standing still but far away: wait until the new spot holds
                     c = self.jump
                     if c is None or _dist(c[0], c[1], lat, lon) > JUMP_HOLD_M:
-                        self.jump = (lat, lon, now); return
-                    if now - c[2] < JUMP_HOLD_S:
+                        self.jump = (lat, lon, tick); return
+                    if tick - c[2] < JUMP_HOLD_S:
                         return
                     self.jump, jumped = None, True
-                seg = last[4] + 1 if jumped or now - last[2] > GAP_S else last[4]     # a jump: we didn't see the path
+                seg = last[4] + 1 if jumped or not 0 <= now - last[2] <= GAP_S else last[4]     # a jump: we didn't see the path
                 if seg == last[4]:
                     self.km += moved / 1000
             else:
                 seg = 0
             alt = gps.get("alt")
-            self.points.append([round(lon, 6), round(lat, 6), now, round(alt, 1) if isinstance(alt, (int, float)) else None, seg])
+            self.points.append([round(lon, 6), round(lat, 6), now, round(alt, 1) if _finite(alt) else None, seg])
             if len(self.points) > MAX_POINTS:
                 del self.points[:len(self.points) - MAX_POINTS]
                 self.km = self._length()
-            self.dirty_t = self.dirty_t or time.time()
-        if time.time() - self.dirty_t >= SAVE_S:
-            self.save()
+            if self.dirty_t is None:
+                self.dirty_t = tick
+            if tick - self.dirty_t >= SAVE_S:
+                self.save()
 
     def save(self):
         """Serialize writes and keep newly written location files owner-only."""
         with self.lock:
-            if not self.dirty_t:
-                return
-            data = json.dumps({"rev": self.rev, "points": self.points}, separators=(",", ":"))
+            if self.dirty_t is None:
+                return True
+            data = json.dumps({"rev": self.rev, "points": self.points}, separators=(",", ":"), allow_nan=False)
             tmp = None
             try:
                 with tempfile.NamedTemporaryFile(mode="w", dir=self.file.parent,
@@ -136,26 +182,33 @@ class Track:
                     os.fsync(f.fileno())
                 os.replace(tmp, self.file)
                 self.dirty_t = None
+                return True
             except OSError:
                 if tmp:
                     try:
                         os.unlink(tmp)
                     except OSError:
                         pass
-                self.dirty_t = time.time()
+                self.dirty_t = time.monotonic()
+                log.warning("Could not save track snapshot")
+                return False
 
     def clear(self):
         with self.lock:
             self.points, self.km = [], 0.0
             self.rev += 1
-            self.dirty_t = time.time() - SAVE_S
-        self.save()
-        return self.summary()
+            self.speeds.clear()
+            self.jump = None
+            self.dirty_t = time.monotonic()
+            if not self.save():
+                raise OSError("Track cleared in memory but could not persist deletion")
+            return self.summary()
 
     def summary(self):
-        p = self.points
-        return {"rev": self.rev, "n": len(p), "km": round(self.km, 2),
-                "since": p[0][2] if p else None, "last_t": p[-1][2] if p else None}
+        with self.lock:
+            p = self.points
+            return {"rev": self.rev, "n": len(p), "km": round(self.km, 2),
+                    "since": p[0][2] if p else None, "last_t": p[-1][2] if p else None}
 
     def since(self, n=0):
         with self.lock:
