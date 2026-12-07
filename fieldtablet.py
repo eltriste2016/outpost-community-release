@@ -25,11 +25,8 @@ def gps_status(seconds):
     gps = GPS()
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        state = dict(gps.state)
-        if not state.get("fix") or not state.get("ok"):
-            for key in ("lat", "lon", "alt", "avg"):
-                state[key] = None
-        print(json.dumps(state), flush=True)
+        state = gps.snapshot()
+        print(json.dumps(state, allow_nan=False), flush=True)
         time.sleep(1)
 
 
