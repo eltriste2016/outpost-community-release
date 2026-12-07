@@ -1,0 +1,2 @@
+# CI-only static checker; not a runtime dependency.
+ruff==0.17.6
