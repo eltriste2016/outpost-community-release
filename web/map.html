@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OUTPOST Offline Map</title>
+<link rel="stylesheet" href="/map.css">
+<script src="/map.js" defer></script>
+</head>
+<body>
+<header><h1>OUTPOST <span>Offline map</span></h1><p id="status" role="status">Loading local map…</p></header>
+<main>
+<div class="toolbar" aria-label="Map controls">
+<button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+<button id="home">Map center</button><button id="locate" disabled>GPS position</button>
+<span id="zoom"></span>
+</div>
+<canvas id="map" tabindex="0" aria-label="Offline map. Drag or use arrow keys to pan, plus and minus to zoom."></canvas>
+<p id="coverage" role="status"></p>
+<p id="attribution"></p>
+<details><summary>Saved waypoints</summary><ul id="waypoints"></ul></details>
+<p class="note">Local preview only. No route calculation or emergency navigation guarantee. Map data may be incomplete.</p>
+</main>
+</body>
+</html>
