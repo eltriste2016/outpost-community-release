@@ -15,3 +15,7 @@ track.json
 *.pem
 *.key
 *.bak*
+*.mbtiles
+*.mbtiles-*
+waypoints.json
+.waypoints-*
