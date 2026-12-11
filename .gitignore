@@ -19,3 +19,5 @@ track.json
 *.mbtiles-*
 waypoints.json
 .waypoints-*
+
+.outpost-dashboard.lock

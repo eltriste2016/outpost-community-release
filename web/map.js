@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('map'), ctx = canvas.getContext('2d');
 const size = 256, limit = 85.05112878;
 let info, z = 0, center = [0.5, 0.5], nav = {track: [], waypoints: [], fix: null};
-let drag = null, frame = false, width = 1, height = 1;
+let drag = null, frame = false, width = 1, height = 1, waypointSignature = null;
 const cache = new Map();
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const wrap = n => ((n % 1) + 1) % 1;
@@ -39,7 +39,7 @@ function draw() {
   ctx.fillStyle='#26343b'; ctx.fillRect(0,0,width,height);
   const n=2**z, left=center[0]*world()-width/2, top=center[1]*world()-height/2;
   let missing=0, loading=0;
-  for(let y=Math.max(0,Math.floor(top/size));y<=Math.min(n-1,Math.floor((top+height)/size));y++) {
+  if (!info.blank) for(let y=Math.max(0,Math.floor(top/size));y<=Math.min(n-1,Math.floor((top+height)/size));y++) {
     for(let x=Math.floor(left/size);x<=Math.floor((left+width)/size);x++) {
       const t=tile(x,y), px=x*size-left, py=y*size-top;
       if(t.state==='ready') ctx.drawImage(t.image,px,py,size,size);
@@ -48,7 +48,7 @@ function draw() {
   }
   // Keep visible tiles plus a bounded recent cache; avoid evicting in-flight requests.
   for(const [key,t] of cache) { if(cache.size<=128) break; if(t.state!=='loading') cache.delete(key); }
-  $('coverage').textContent=missing?`${missing} visible tile(s) unavailable in this archive.`:loading?'Loading local tiles…':'Local tiles available.';
+  $('coverage').textContent=info.blank?'No map archive loaded; overlays only.':missing?`${missing} visible tile(s) unavailable in this archive.`:loading?'Loading local tiles…':'Local tiles available.';
   ctx.strokeStyle='#00d5ff'; ctx.lineWidth=3; ctx.beginPath();
   let prev=null;
   for(const [lon,lat,seg] of nav.track) {
@@ -82,9 +82,13 @@ async function refresh() {
   try {
     nav=await get('/api/navigation');
     $('status').textContent=nav.fix?'GPS fix available':nav.gps_enabled?'Waiting for GPS fix':'GPS disabled; local data only';
-    const list=$('waypoints'); list.replaceChildren();
-    for(const p of nav.waypoints){const li=document.createElement('li'), b=document.createElement('button');b.textContent=p.name;b.onclick=()=>go(p.lat,p.lon);li.append(b);list.append(li);}
-  } catch { nav={track:[],waypoints:[],fix:null};$('status').textContent='Navigation data unavailable';$('waypoints').replaceChildren(); }
+    const list=$('waypoints'), signature=JSON.stringify(nav.waypoints);
+    if (signature !== waypointSignature) {
+      waypointSignature=signature;list.replaceChildren();
+      for(const p of nav.waypoints){const li=document.createElement('li'), b=document.createElement('button');b.textContent=p.name;b.onclick=()=>go(p.lat,p.lon);li.append(b);list.append(li);}
+    }
+    document.dispatchEvent(new CustomEvent('outpost-navigation', {detail:nav}));
+  } catch { nav={track:[],waypoints:[],fix:null};$('status').textContent='Navigation data unavailable';$('waypoints').replaceChildren();waypointSignature=null;document.dispatchEvent(new CustomEvent('outpost-navigation', {detail:null})); }
   $('locate').disabled=!nav.fix;schedule();setTimeout(refresh,2000);
 }
 (async()=>{try{info=await get('/api/map');z=info.center[2];center=project(info.center[0],info.center[1]);$('attribution').textContent=info.attribution;resize();new ResizeObserver(resize).observe(canvas);refresh();}catch{$('status').textContent='Could not open local map';}})();

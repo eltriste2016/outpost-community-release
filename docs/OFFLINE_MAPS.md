@@ -24,7 +24,7 @@ python3 fieldtablet.py waypoint list
 python3 fieldtablet.py waypoint remove "Example"
 ```
 
-The example coordinates are synthetic. Specify `--data-dir` before the waypoint subcommand to select another directory. Waypoint names are unique. Use one CLI writer at a time; writes replace the JSON file atomically, but concurrent writers are not coordinated. The viewer refreshes local data periodically and offers buttons to center on saved waypoints.
+The example coordinates are synthetic. Specify `--data-dir` before the waypoint subcommand to select another directory. Waypoint names are unique. CLI and dashboard waypoint writers share a local advisory lock; writes replace the JSON file atomically. Do not use older writers or edit the file directly while a writer is active. The viewer refreshes local data periodically and offers buttons to center on saved waypoints. For browser editing and opt-in track recording, see the separate [community dashboard](DASHBOARD.md).
 
 ## Privacy and limitations
 

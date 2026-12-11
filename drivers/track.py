@@ -107,7 +107,7 @@ class Track:
                 km += _dist(a[1], a[0], b[1], b[0]) / 1000
         return km
 
-    def add(self, gps):
+    def add(self, gps, *, new_segment=False, autosave=True):
         """Called about once a second with the GPS state."""
         if not isinstance(gps, dict) or gps.get("fix") is not True or gps.get("ok") is False:
             return
@@ -130,7 +130,9 @@ class Track:
                 self.speeds.append(float(spd))
                 spd = sorted(self.speeds)[len(self.speeds) // 2]
             last = self.points[-1] if self.points else None
-            if last:
+            if last and new_segment:
+                seg = last[4] + 1
+            elif last:
                 moved = _dist(last[1], last[0], lat, lon)
                 moving = isinstance(spd, (int, float)) and spd >= MOVING_KMH
                 if moving:
@@ -162,7 +164,7 @@ class Track:
                 self.km = self._length()
             if self.dirty_t is None:
                 self.dirty_t = tick
-            if tick - self.dirty_t >= SAVE_S:
+            if autosave and tick - self.dirty_t >= SAVE_S:
                 self.save()
 
     def save(self):

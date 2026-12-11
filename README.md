@@ -12,6 +12,7 @@ OUTPOST is a portable field computing project for offline operation, accessible 
 - A synthetic offline navigation demo that needs no hardware, account or network.
 - Hardware-independent unit tests.
 - Local raster MBTiles viewer with saved waypoints, track overlays and optional live GPS.
+- Integrated local dashboard with opt-in track recording, waypoint editing, GPX export and basic system status.
 
 The larger project also explores offline knowledge libraries, local AI, lawful mesh messaging, power monitoring and an integrated field tablet UI. These are roadmap items for this edition, not implemented community features yet.
 
@@ -45,6 +46,14 @@ python3 fieldtablet.py map /path/to/map.mbtiles --attribution "Your map provider
 
 Open the printed loopback URL in a browser on the same device. Use `--live-gps` only when you want to display the connected receiver's position. The viewer reads `data/track.json` and `data/waypoints.json` if present; it does not record a new track. See [offline map documentation](docs/OFFLINE_MAPS.md) for setup, limitations and waypoint commands.
 
+## Community dashboard
+
+```sh
+python3 fieldtablet.py dashboard
+```
+
+Open the printed local URL. Add `--archive` and `--attribution` for offline imagery, and `--live-gps` for a connected receiver. Recording is off by default. See [dashboard documentation](docs/DASHBOARD.md) for controls, privacy and limitations. Linux and macOS are supported by the local advisory file locks.
+
 ## Privacy and safety
 
 No production addresses, account tokens, personal tracks, deployment scripts, interference functionality or private Git history are intentionally included. Real location data is sensitive; keep it private and do not publish GPX exports without reviewing them. This is an experimental project, not a certified navigation or emergency communications system. Carry independent navigation and communication equipment.
@@ -52,7 +61,7 @@ No production addresses, account tokens, personal tracks, deployment scripts, in
 ## Roadmap
 
 1. Review and test the navigation preview.
-2. Expand the local map viewer into an integrated field tablet interface.
+2. Improve the integrated field tablet interface and validate it on hardware.
 3. Add offline reference libraries and optional local AI.
 4. Add read-only power monitoring and lawful mesh communications.
 5. Expand installation documentation, hardware tests and community contribution guidance.
